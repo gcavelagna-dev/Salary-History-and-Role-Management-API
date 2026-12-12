@@ -1,0 +1,65 @@
+package com.cavelagna.entity;
+
+import com.cavelagna.exception.InvalidArgumentException;
+import org.junit.jupiter.api.Test;
+
+import java.math.BigDecimal;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+public class UserTest {
+
+    @Test
+    void shouldCreateUserAndNormalizeEmailAndScaleWage() {
+        User user = new User(new BigDecimal("2500.5"), "Giovanni", "GIOVANNI@EMAIL.COM");
+
+        assertEquals("Giovanni", user.getName());
+        assertEquals("giovanni@email.com", user.getEmail());
+        assertEquals(new BigDecimal("2500.50"), user.getWage());
+    }
+
+    @Test
+    void shouldThrowIllegalArgumentExceptionWhenNameHasOuterSpaces() {
+        assertThrows(IllegalArgumentException.class,
+                () -> new User(new BigDecimal("2500.00"), " Giovanni ", "giovanni@email.com"));
+    }
+
+    @Test
+    void shouldThrowIllegalArgumentExceptionWhenEmailFormatIsInvalid() {
+        assertThrows(IllegalArgumentException.class,
+                () -> new User(new BigDecimal("2500.00"), "Giovanni", "email-invalido"));
+    }
+
+    @Test
+    void shouldThrowIllegalArgumentExceptionWhenWageIsNegative() {
+        assertThrows(IllegalArgumentException.class,
+                () -> new User(new BigDecimal("-100.00"), "Giovanni", "giovanni@email.com"));
+    }
+
+    @Test
+    void shouldIncreaseWageByPercentageWithTwoDecimalPlaces() {
+        User user = new User(new BigDecimal("2000.00"), "Giovanni", "giovanni@email.com");
+
+        user.increaseWage(new BigDecimal("12.5"));
+
+        assertEquals(new BigDecimal("2250.00"), user.getWage());
+    }
+
+    @Test
+    void shouldThrowInvalidArgumentExceptionWhenIncreasePercentageIsNegative() {
+        User user = new User(new BigDecimal("2000.00"), "Giovanni", "giovanni@email.com");
+
+        assertThrows(InvalidArgumentException.class,
+                () -> user.increaseWage(new BigDecimal("-10")));
+    }
+
+    @Test
+    void shouldCompareWagesBetweenTwoUsers() {
+        User junior = new User(new BigDecimal("2000.00"), "Junior", "junior@email.com");
+        User senior = new User(new BigDecimal("5000.00"), "Senior", "senior@email.com");
+
+        assertTrue(junior.compareWageTo(senior) < 0);
+        assertTrue(senior.compareWageTo(junior) > 0);
+        assertEquals(0, junior.compareWageTo(new User(new BigDecimal("2000.00"), "Outro", "outro@email.com")));
+    }
+}
