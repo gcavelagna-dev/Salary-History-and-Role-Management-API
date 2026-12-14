@@ -1,8 +1,11 @@
 package com.cavelagna.controller;
 
-import com.cavelagna.dto.UserRequest;
-import com.cavelagna.dto.UserResponse;
+import com.cavelagna.dto.request.UserRequest;
+import com.cavelagna.dto.request.WageHistoryRequest;
+import com.cavelagna.dto.response.UserResponse;
+import com.cavelagna.dto.response.WageHistoryResponse;
 import com.cavelagna.entity.User;
+import com.cavelagna.entity.WageHistory;
 import com.cavelagna.service.UserService;
 import com.cavelagna.util.TextUtil;
 import io.swagger.v3.oas.annotations.Operation;
@@ -86,22 +89,6 @@ public class UserController {
     }
 
 
-    @Operation(summary = "Apply percentage wage raise", description =
-            "Increases the user's wage by a positive percentage.")
-    @ApiResponse(responseCode = "200", description = "Wage updated successfully.")
-    @ApiResponse(responseCode = "400", description = "Invalid percentage or ID.")
-    @ApiResponse(responseCode = "404", description = "User not found.")
-    @PatchMapping("/{id}/wage-raise")
-    public ResponseEntity<UserResponse> applyWageRaise(
-            @Parameter(description = "Target user ID", example = "1")
-            @PathVariable @Positive Long id,
-            @Parameter(description = "Raise percentage (e.g., 10 for 10%)", example = "10.0")
-            @RequestParam @Positive(message = "Percentage must be greater than zero") BigDecimal percentage) {
-        User updated = userService.applyWageRaise(id, percentage);
-        return ResponseEntity.ok(UserResponse.from(updated));
-    }
-
-
     @Operation(
             summary = "Delete user by ID", description =
             "Deletes a user by ID and returns HTTP 204 No Content.")
@@ -114,10 +101,22 @@ public class UserController {
     }
 
 
+    @Operation(
+            summary = "Apply percentage wage raise and record history", description =
+            "Increases the user's wage by a positive percentage and persists a WageHistory entry.")
+    @ApiResponse(responseCode = "200", description = "Wage updated and history recorded successfully.")
+    @ApiResponse(responseCode = "400", description = "Invalid input, percentage, or ID.")
+    @ApiResponse(responseCode = "404", description = "User not found.")
+    @PutMapping("/{id}/wage-raise")
+    public ResponseEntity<WageHistoryResponse> applyWageRaise(@PathVariable @Positive Long id, @Valid @RequestBody WageHistoryRequest request){
+        WageHistory history = userService.applyWageRaise(id, request);
+        return ResponseEntity.ok(WageHistoryResponse.from(history));
+    }
+
     private User toEntity(UserRequest userRequest) {
         String cleanName = userRequest.name() == null ? null : userRequest.name().trim();
         String normalizedEmail = TextUtil.normalizeEmail(userRequest.email());
-        return new User(userRequest.wage(), cleanName, normalizedEmail);
+        return new User(userRequest.wage(), cleanName, normalizedEmail, userRequest.jobRole());
     }
 
 }

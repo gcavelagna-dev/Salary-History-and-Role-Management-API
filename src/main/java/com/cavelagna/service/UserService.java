@@ -1,10 +1,13 @@
 package com.cavelagna.service;
 
+import com.cavelagna.dto.request.WageHistoryRequest;
+import com.cavelagna.entity.WageHistory;
 import com.cavelagna.exception.DuplicateResourceException;
 import com.cavelagna.exception.InvalidArgumentException;
 import com.cavelagna.exception.ResourceNotFoundException;
 import com.cavelagna.entity.User;
 import com.cavelagna.repository.UserRepository;
+import com.cavelagna.repository.WageHistoryRepository;
 import com.cavelagna.util.TextUtil;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -17,9 +20,11 @@ import java.math.BigDecimal;
 public class UserService {
 
     private final UserRepository userRepository;
+    private final WageHistoryRepository wageHistoryRepository;
 
-    public UserService(UserRepository userRepository) {
+    public UserService(UserRepository userRepository, WageHistoryRepository wageHistoryRepository) {
         this.userRepository = userRepository;
+        this.wageHistoryRepository = wageHistoryRepository;
     }
 
     @Transactional
@@ -79,15 +84,35 @@ public class UserService {
         existingUser.setName(updateData.getName());
         existingUser.setEmail(normalizedEmail);
         existingUser.setWage(updateData.getWage());
+        existingUser.setJobRole(updateData.getJobRole());
 
         return userRepository.save(existingUser);
     }
 
     @Transactional
-    public User applyWageRaise(Long id, BigDecimal percentage) {
+    public WageHistory applyWageRaise(Long id, WageHistoryRequest request) {
+        if (request == null){
+            throw new InvalidArgumentException("Error: Wage raise request cannot be null.");
+        }
         User user = findUserById(id);
-        user.increaseWage(percentage);
-        return userRepository.save(user);
+        BigDecimal previousWage = user.getWage();
+
+        user.increaseWage(request.percentage());
+        BigDecimal newWage = user.getWage();
+
+        userRepository.save(user);
+
+        WageHistory history = WageHistory.recordRaise(
+                user, previousWage, newWage, request.percentage(), request.reason(), request.appliedBy()
+        );
+
+        return wageHistoryRepository.save(history);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<WageHistory> findWageHistoryByUserId(Long userId, Pageable pageable){
+        findUserById(userId);
+        return wageHistoryRepository.findUserByIdOrderByAppliedAtDesc(userId, pageable);
     }
 
     @Transactional
