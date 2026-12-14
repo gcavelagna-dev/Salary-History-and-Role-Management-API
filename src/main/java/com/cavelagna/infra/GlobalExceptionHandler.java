@@ -74,6 +74,11 @@ public class GlobalExceptionHandler {
         return buildResponse(HttpStatus.NOT_FOUND, "Resource not foud.");
     }
 
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<GlobalErrorMessage> handleIlegalArgument(IllegalArgumentException e){
+        return buildResponse(HttpStatus.BAD_REQUEST, "Invalid argument provided.");
+    }
+
     private ResponseEntity<GlobalErrorMessage> buildResponse(HttpStatus status, String message){
         return ResponseEntity.status(status).body(new GlobalErrorMessage(status, message));
     }
