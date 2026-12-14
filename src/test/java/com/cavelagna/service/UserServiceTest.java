@@ -1,10 +1,13 @@
 package com.cavelagna.service;
 
+import com.cavelagna.dto.request.WageHistoryRequest;
 import com.cavelagna.entity.User;
+import com.cavelagna.entity.WageHistory;
 import com.cavelagna.exception.DuplicateResourceException;
 import com.cavelagna.exception.InvalidArgumentException;
 import com.cavelagna.exception.ResourceNotFoundException;
 import com.cavelagna.repository.UserRepository;
+import com.cavelagna.repository.WageHistoryRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -19,6 +22,8 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 
+import static com.cavelagna.entity.JobRole.INTERN_BACKEND_DEVELOPER;
+import static com.cavelagna.entity.JobRole.JUNIOR_FULLSTACK_DEVELOPER;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.*;
@@ -29,19 +34,22 @@ public class UserServiceTest {
     @Mock
     private UserRepository userRepository;
 
+    @Mock
+    private WageHistoryRepository wageHistoryRepository;
+
     @InjectMocks
     private UserService userService;
 
     @Test
     void shouldDeleteUserWhenIdExists() {
-        User user = new User(new BigDecimal("2400.00"), "Cavelagna", "cavelagna@gmail.com");
+        User user = new User(new BigDecimal("2400.00"), "Cavelagna", "cavelagna@gmail.com", INTERN_BACKEND_DEVELOPER);
         when(userRepository.findById(1L)).thenReturn(Optional.of(user));
 
         userService.deleteUser(1L);
 
         verify(userRepository).findById(1L);
         verify(userRepository).delete(user);
-        verifyNoMoreInteractions(userRepository);
+        verifyNoMoreInteractions(userRepository, wageHistoryRepository);
     }
 
     @Test
@@ -50,11 +58,12 @@ public class UserServiceTest {
 
         assertThrows(ResourceNotFoundException.class, () -> userService.deleteUser(99L));
         verify(userRepository, never()).delete(any());
+        verifyNoMoreInteractions(userRepository, wageHistoryRepository);
     }
 
     @Test
     void shouldCreatedUserWhenDataIsValidAndEmailIsUnique() {
-        User user = new User(new BigDecimal("2400.00"), "Cavelagna", "CAVELAGNA@gmail.com");
+        User user = new User(new BigDecimal("2400.00"), "Cavelagna", "CAVELAGNA@gmail.com", INTERN_BACKEND_DEVELOPER);
         when(userRepository.existsByEmail("cavelagna@gmail.com")).thenReturn(false);
         when(userRepository.save(user)).thenReturn(user);
 
@@ -63,36 +72,36 @@ public class UserServiceTest {
         assertEquals("cavelagna@gmail.com", created.getEmail());
         verify(userRepository).existsByEmail("cavelagna@gmail.com");
         verify(userRepository).save(user);
-        verifyNoMoreInteractions(userRepository);
+        verifyNoMoreInteractions(userRepository, wageHistoryRepository);
     }
 
     @Test
     void shouldThrowInvalidArgumentExceptionWhenCreatingNullUser() {
         assertThrows(InvalidArgumentException.class, () -> userService.createUser(null));
-        verifyNoInteractions(userRepository);
+        verifyNoInteractions(userRepository, wageHistoryRepository);
     }
 
     @Test
     void shouldThrowDuplicateResourceExceptionWhenEmailAlreadyExists() {
-        User user = new User(new BigDecimal("2500.00"), "Giovanni", "cavelagna@gmail.com");
+        User user = new User(new BigDecimal("2500.00"), "Giovanni", "cavelagna@gmail.com", INTERN_BACKEND_DEVELOPER);
         when(userRepository.existsByEmail("cavelagna@gmail.com")).thenReturn(true);
 
         assertThrows(DuplicateResourceException.class, () -> userService.createUser(user));
         verify(userRepository).existsByEmail("cavelagna@gmail.com");
         verify(userRepository, never()).save(any());
-        verifyNoMoreInteractions(userRepository);
+        verifyNoMoreInteractions(userRepository, wageHistoryRepository);
     }
 
     @Test
     void shouldThrowInvalidArgumentExceptionWhenFindingUserWithInvalidId() {
         assertThrows(InvalidArgumentException.class, () -> userService.findUserById(0L));
-        verifyNoInteractions(userRepository);
+        verifyNoInteractions(userRepository, wageHistoryRepository);
     }
 
     @Test
     void shouldReturnAllUsersWhenSearchIsNullOrBlank() {
         Pageable pageable = PageRequest.of(0, 10);
-        User user = new User(new BigDecimal("2500.00"), "Giovanni", "cavelagna@gmail.com");
+        User user = new User(new BigDecimal("2500.00"), "Giovanni", "cavelagna@gmail.com", INTERN_BACKEND_DEVELOPER);
         Page<User> expectedPage = new PageImpl<>(List.of(user), pageable, 1);
 
         when(userRepository.findAll(pageable)).thenReturn(expectedPage);
@@ -102,14 +111,14 @@ public class UserServiceTest {
         assertEquals(1, result.getTotalElements());
         assertEquals("cavelagna@gmail.com", result.getContent().get(0).getEmail());
         verify(userRepository).findAll(pageable);
-        verifyNoMoreInteractions(userRepository);
+        verifyNoMoreInteractions(userRepository, wageHistoryRepository);
 
     }
 
     @Test
     void shouldFilterUsersBySearchWhenTermIsProvided() {
         Pageable pageable = PageRequest.of(0, 10);
-        User user = new User(new BigDecimal("2500.00"), "Giovanni", "cavelagna@gmail.com");
+        User user = new User(new BigDecimal("2500.00"), "Giovanni", "cavelagna@gmail.com", INTERN_BACKEND_DEVELOPER);
         Page<User> expectedPage = new PageImpl<>(List.of(user), pageable, 1);
 
         when(userRepository.findByNameContainingIgnoreCaseOrEmailContainingIgnoreCase
@@ -120,14 +129,14 @@ public class UserServiceTest {
 
         assertEquals(1, result.getTotalElements());
         verify(userRepository).findByNameContainingIgnoreCaseOrEmailContainingIgnoreCase("Giovanni", "Giovanni", pageable);
-        verifyNoMoreInteractions(userRepository);
+        verifyNoMoreInteractions(userRepository, wageHistoryRepository);
 
     }
 
     @Test
     void shouldUpdateUserWhenDataIsValidAndEmailIsAvailable() {
-        User existingUser = new User(new BigDecimal("2000.00"), "Old Name", "old@email.com");
-        User updateData = new User(new BigDecimal("3200.00"), "New Name", "new@email.com");
+        User existingUser = new User(new BigDecimal("2000.00"), "Old Name", "old@email.com", JUNIOR_FULLSTACK_DEVELOPER);
+        User updateData = new User(new BigDecimal("3200.00"), "New Name", "new@email.com", JUNIOR_FULLSTACK_DEVELOPER);
 
         when(userRepository.findById(1L)).thenReturn(Optional.of(existingUser));
         when(userRepository.existsByEmail("new@email.com")).thenReturn(false);
@@ -141,13 +150,13 @@ public class UserServiceTest {
         verify(userRepository).findById(1L);
         verify(userRepository).existsByEmail("new@email.com");
         verify(userRepository).save(existingUser);
-        verifyNoMoreInteractions(userRepository);
+        verifyNoMoreInteractions(userRepository, wageHistoryRepository);
     }
 
     @Test
     void shouldThrowDuplicateResourceExceptionWhenUpdatingToAnEmailAlreadyInUse() {
-        User existingUser = new User(new BigDecimal("2000.00"), "Old Name", "old@email.com");
-        User updateData = new User(new BigDecimal("3200.00"), "New Name", "taken@email.com");
+        User existingUser = new User(new BigDecimal("2000.00"), "Old Name", "old@email.com", JUNIOR_FULLSTACK_DEVELOPER);
+        User updateData = new User(new BigDecimal("3200.00"), "New Name", "taken@email.com", JUNIOR_FULLSTACK_DEVELOPER);
 
         when(userRepository.findById(1L)).thenReturn(Optional.of(existingUser));
         when(userRepository.existsByEmail("taken@email.com")).thenReturn(true);
@@ -156,34 +165,50 @@ public class UserServiceTest {
         verify(userRepository).findById(1L);
         verify(userRepository).existsByEmail("taken@email.com");
         verify(userRepository, never()).save(any());
-        verifyNoMoreInteractions(userRepository);
+        verifyNoMoreInteractions(userRepository, wageHistoryRepository);
 
     }
 
     @Test
     void shouldApplyWageRaiseWhenUserExistsAndPercentageIsValid() {
-        User user = new User(new BigDecimal("2000.00"), "Giovanni", "giovanni@email.com");
+        User user = new User(new BigDecimal("2000.00"), "Giovanni", "giovanni@email.com", INTERN_BACKEND_DEVELOPER);
+        WageHistoryRequest request =
+                new WageHistoryRequest(new BigDecimal("10"), "Promotion to Mid-Level Back-End Developer",
+                "Tech Lead");
+
         when(userRepository.findById(1L)).thenReturn(Optional.of(user));
         when(userRepository.save(user)).thenReturn(user);
+        when(wageHistoryRepository.save(any(WageHistory.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
 
-        User updated = userService.applyWageRaise(1L, new BigDecimal("10"));
+        WageHistory savedHistory = userService.applyWageRaise(1L, request);
 
-        assertEquals(new BigDecimal("2200.00"), updated.getWage());
+        assertEquals(new BigDecimal("2200.00"), user.getWage());
+        assertEquals(new BigDecimal("2000.00"), savedHistory.getPreviousWage());
+        assertEquals(new BigDecimal("2200.00"), savedHistory.getNewWage());
+        assertEquals(new BigDecimal("10.00"), savedHistory.getIncreasePercentage());
+        assertEquals("Promotion to Mid-Level Back-End Developer", savedHistory.getReason());
+        assertEquals("Tech Lead", savedHistory.getAppliedBy());
+
         verify(userRepository).findById(1L);
         verify(userRepository).save(user);
-        verifyNoMoreInteractions(userRepository);
+        verify(wageHistoryRepository).save(any(WageHistory.class));
+        verifyNoMoreInteractions(userRepository, wageHistoryRepository);
     }
 
     @Test
     void shouldThrowInvalidArgumentExceptionWhenApplyingNegativeWageRaise() {
-        User user = new User(new BigDecimal("2000.00"), "Giovanni", "giovanni@email.com");
+        User user = new User(new BigDecimal("2000.00"), "Giovanni", "giovanni@email.com", INTERN_BACKEND_DEVELOPER);
         when(userRepository.findById(1L)).thenReturn(Optional.of(user));
 
+        WageHistoryRequest request = new WageHistoryRequest
+                (new BigDecimal("-5"), "Invalid raise", "Tech lead");
+
         assertThrows(InvalidArgumentException.class,
-                () -> userService.applyWageRaise(1L, new BigDecimal("-5")));
+                () -> userService.applyWageRaise(1L, request));
 
         verify(userRepository).findById(1L);
         verify(userRepository, never()).save(any());
-        verifyNoMoreInteractions(userRepository);
+        verifyNoInteractions(wageHistoryRepository);
     }
 }

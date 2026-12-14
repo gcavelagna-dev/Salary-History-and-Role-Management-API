@@ -5,13 +5,14 @@ import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 
+import static com.cavelagna.entity.JobRole.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 public class UserTest {
 
     @Test
     void shouldCreateUserAndNormalizeEmailAndScaleWage() {
-        User user = new User(new BigDecimal("2500.5"), "Giovanni", "GIOVANNI@EMAIL.COM");
+        User user = new User(new BigDecimal("2500.5"), "Giovanni", "GIOVANNI@EMAIL.COM", INTERN_BACKEND_DEVELOPER);
 
         assertEquals("Giovanni", user.getName());
         assertEquals("giovanni@email.com", user.getEmail());
@@ -21,24 +22,34 @@ public class UserTest {
     @Test
     void shouldThrowIllegalArgumentExceptionWhenNameHasOuterSpaces() {
         assertThrows(IllegalArgumentException.class,
-                () -> new User(new BigDecimal("2500.00"), " Giovanni ", "giovanni@email.com"));
+                () -> new User(new BigDecimal("2500.00"), " Giovanni ", "giovanni@email.com", INTERN_BACKEND_DEVELOPER));
     }
 
     @Test
     void shouldThrowIllegalArgumentExceptionWhenEmailFormatIsInvalid() {
         assertThrows(IllegalArgumentException.class,
-                () -> new User(new BigDecimal("2500.00"), "Giovanni", "email-invalido"));
+                () -> new User(new BigDecimal("2500.00"), "Giovanni", "invalid-email", INTERN_BACKEND_DEVELOPER));
     }
 
     @Test
     void shouldThrowIllegalArgumentExceptionWhenWageIsNegative() {
         assertThrows(IllegalArgumentException.class,
-                () -> new User(new BigDecimal("-100.00"), "Giovanni", "giovanni@email.com"));
+                () -> new User(new BigDecimal("-100.00"), "Giovanni", "giovanni@email.com", INTERN_BACKEND_DEVELOPER));
+    }
+
+    @Test
+    void shouldThrowIllegalArgumentExceptionWhenJobRoleIsNull() {
+        assertThrows(IllegalArgumentException.class, () -> new User(
+                        new BigDecimal("2500.00"),
+                        "Giovanni",
+                        "giovanni@email.com",
+                        null
+                ));
     }
 
     @Test
     void shouldIncreaseWageByPercentageWithTwoDecimalPlaces() {
-        User user = new User(new BigDecimal("2000.00"), "Giovanni", "giovanni@email.com");
+        User user = new User(new BigDecimal("2000.00"), "Giovanni", "giovanni@email.com", INTERN_BACKEND_DEVELOPER);
 
         user.increaseWage(new BigDecimal("12.5"));
 
@@ -47,7 +58,7 @@ public class UserTest {
 
     @Test
     void shouldThrowInvalidArgumentExceptionWhenIncreasePercentageIsNegative() {
-        User user = new User(new BigDecimal("2000.00"), "Giovanni", "giovanni@email.com");
+        User user = new User(new BigDecimal("2000.00"), "Giovanni", "giovanni@email.com", INTERN_BACKEND_DEVELOPER);
 
         assertThrows(InvalidArgumentException.class,
                 () -> user.increaseWage(new BigDecimal("-10")));
@@ -55,11 +66,11 @@ public class UserTest {
 
     @Test
     void shouldCompareWagesBetweenTwoUsers() {
-        User junior = new User(new BigDecimal("2000.00"), "Junior", "junior@email.com");
-        User senior = new User(new BigDecimal("5000.00"), "Senior", "senior@email.com");
+        User junior = new User(new BigDecimal("2000.00"), "Junior", "junior@email.com", INTERN_BACKEND_DEVELOPER);
+        User senior = new User(new BigDecimal("5000.00"), "Senior", "senior@email.com", JUNIOR_BACKEND_DEVELOPER);
 
         assertTrue(junior.compareWageTo(senior) < 0);
         assertTrue(senior.compareWageTo(junior) > 0);
-        assertEquals(0, junior.compareWageTo(new User(new BigDecimal("2000.00"), "Outro", "outro@email.com")));
+        assertEquals(0, junior.compareWageTo(new User(new BigDecimal("2000.00"), "Outro", "outro@email.com", INTERN_BACKEND_DEVELOPER)));
     }
 }
