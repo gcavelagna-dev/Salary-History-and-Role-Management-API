@@ -18,7 +18,7 @@ public class User {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-
+    
     @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal wage;
 
@@ -28,13 +28,18 @@ public class User {
     @Column(nullable = false, unique = true, length = 150)
     private String email;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "job_role", nullable = false, length = 50)
+    private JobRole jobRole;
+
     protected User() {
     }
 
-    public User(BigDecimal wage, String name, String email) {
+    public User(BigDecimal wage, String name, String email, JobRole jobRole) {
         setWage(wage);
         setName(name);
         setEmail(email);
+        setJobRole(jobRole);
     }
 
     public int compareWageTo(User other) {
@@ -61,6 +66,13 @@ public class User {
     @Override
     public int hashCode() {
         return getClass().hashCode();
+    }
+
+    public void setJobRole(JobRole jobRole){
+        if (jobRole == null){
+            throw new IllegalArgumentException("Error:Job Role cannot be empty");
+        }
+        this.jobRole = jobRole;
     }
 
     public void setName(String name) {
@@ -94,7 +106,7 @@ public class User {
     }
 
     public void increaseWage(BigDecimal percentage){
-        if (percentage == null || percentage.compareTo(BigDecimal.ZERO) < 0){
+        if (percentage == null || percentage.compareTo(BigDecimal.ZERO) <= 0){
             throw new InvalidArgumentException("Error: Raise percentage must be greater than zero.");
         }
         BigDecimal currentWage = this.wage != null ? this.wage : BigDecimal.ZERO;

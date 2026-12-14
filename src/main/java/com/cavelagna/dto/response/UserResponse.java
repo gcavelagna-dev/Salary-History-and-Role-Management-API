@@ -1,5 +1,6 @@
-package com.cavelagna.dto;
+package com.cavelagna.dto.response;
 
+import com.cavelagna.entity.JobRole;
 import com.cavelagna.entity.User;
 
 import java.math.BigDecimal;
@@ -8,7 +9,8 @@ public record UserResponse(
         Long id,
         BigDecimal wage,
         String name,
-        String email
+        String email,
+        JobRole jobRole
 ) {
     public static UserResponse from(User user){
         if (user == null){
@@ -18,7 +20,8 @@ public record UserResponse(
                 user.getId(),
                 user.getWage(),
                 user.getName(),
-                user.getEmail()
+                user.getEmail(),
+                user.getJobRole()
         );
     }
 }
