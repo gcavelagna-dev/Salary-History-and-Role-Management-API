@@ -1,0 +1,49 @@
+### 1. Create user
+POST http://localhost:8080/api/users
+Content-Type: application/json
+
+{
+  "name": "Cavelagna",
+  "email": "cavelagna@email.com",
+  "wage": 2400.00,
+  "jobRole": "JUNIOR_BACKEND_DEVELOPER"
+}
+
+### 2. List users (paginated + optional search)
+GET http://localhost:8080/api/users?page=0&size=10&search=Cavelagna
+
+### 3. Get user by ID
+GET http://localhost:8080/api/users/1
+
+### 4. Update user
+PUT http://localhost:8080/api/users/1
+Content-Type: application/json
+
+{
+  "name": "Cavelagna",
+  "email": "cavelagna@gmail.com",
+  "wage": 2800.00,
+  "jobRole": "MID_BACKEND_DEVELOPER"
+}
+
+### 5. Apply wage raise (records WageHistory)
+PATCH http://localhost:8080/api/users/1/wage-raise
+Content-Type: application/json
+
+{
+  "percentage": 15.00,
+  "reason": "Promotion to Mid-Level Back-End Developer",
+  "appliedBy": "Tech Lead"
+}
+
+### 6. Delete user
+DELETE http://localhost:8080/api/users/1
+
+### 7. Change user job role (without changing wage)
+PATCH http://localhost:8080/api/users/1/job-role
+Content-Type: application/json
+
+{
+  "newJobRole": "DEVOPS_ENGINEER"
+}
+

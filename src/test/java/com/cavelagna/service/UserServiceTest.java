@@ -22,11 +22,11 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 
-import static com.cavelagna.entity.JobRole.INTERN_BACKEND_DEVELOPER;
-import static com.cavelagna.entity.JobRole.JUNIOR_FULLSTACK_DEVELOPER;
+import static com.cavelagna.entity.JobRole.*;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.*;
+
 
 @ExtendWith(MockitoExtension.class)
 public class UserServiceTest {
@@ -121,9 +121,7 @@ public class UserServiceTest {
         User user = new User(new BigDecimal("2500.00"), "Giovanni", "cavelagna@gmail.com", INTERN_BACKEND_DEVELOPER);
         Page<User> expectedPage = new PageImpl<>(List.of(user), pageable, 1);
 
-        when(userRepository.findByNameContainingIgnoreCaseOrEmailContainingIgnoreCase
-                ("Giovanni", "Giovanni", pageable)).thenReturn(expectedPage)
-        ;
+        when(userRepository.findByNameContainingIgnoreCaseOrEmailContainingIgnoreCase("Giovanni", "Giovanni", pageable)).thenReturn(expectedPage);
 
         Page<User> result = userService.findUsers("  Giovanni  ", pageable);
 
@@ -201,14 +199,47 @@ public class UserServiceTest {
         User user = new User(new BigDecimal("2000.00"), "Giovanni", "giovanni@email.com", INTERN_BACKEND_DEVELOPER);
         when(userRepository.findById(1L)).thenReturn(Optional.of(user));
 
-        WageHistoryRequest request = new WageHistoryRequest
-                (new BigDecimal("-5"), "Invalid raise", "Tech lead");
+        WageHistoryRequest request = new WageHistoryRequest(new BigDecimal("-5"), "Invalid raise", "Tech lead");
 
-        assertThrows(InvalidArgumentException.class,
-                () -> userService.applyWageRaise(1L, request));
+        assertThrows(InvalidArgumentException.class, () -> userService.applyWageRaise(1L, request));
 
         verify(userRepository).findById(1L);
         verify(userRepository, never()).save(any());
         verifyNoInteractions(wageHistoryRepository);
     }
+
+    @Test
+    void shouldChangeJobRoleWhenUserExistsAndRoleIsValid(){
+        User user = new User(new BigDecimal("2500.00"), "Giovanni", "giovanni@email.com", JUNIOR_BACKEND_DEVELOPER);
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(userRepository.save(user)).thenReturn(user);
+
+        User updated = userService.changeJobRole(1L, DEVOPS_ENGINEER);
+
+        assertEquals(DEVOPS_ENGINEER, updated.getJobRole());
+        verify(userRepository).findById(1L);
+        verify(userRepository).save(user);
+        verifyNoMoreInteractions(userRepository, wageHistoryRepository);
+    }
+
+    @Test
+    void shouldThrowInvalidArgumentExceptionWhenChangingJobRoleToSameRoleInService() {
+        User user = new User(new BigDecimal("2500.00"), "Giovanni", "giovanni@email.com", JUNIOR_BACKEND_DEVELOPER);
+
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+
+        assertThrows(InvalidArgumentException.class, () -> userService.changeJobRole(1L, JUNIOR_BACKEND_DEVELOPER));
+
+        verify(userRepository).findById(1L);
+        verify(userRepository, never()).save(any());
+        verifyNoInteractions(wageHistoryRepository);
+    }
+
+    @Test
+    void shouldThrowInvalidArgumentExceptionWhenChangingJobRoleWithNull() {
+        assertThrows(InvalidArgumentException.class, () -> userService.changeJobRole(1L, null));
+
+        verifyNoInteractions(userRepository, wageHistoryRepository);
+    }
+
 }
