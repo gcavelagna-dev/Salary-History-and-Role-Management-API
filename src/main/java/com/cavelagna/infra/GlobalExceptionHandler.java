@@ -71,7 +71,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(NoResourceFoundException.class)
     public ResponseEntity<GlobalErrorMessage> handleNoResourceFound(NoResourceFoundException e){
-        return buildResponse(HttpStatus.NOT_FOUND, "Resource not foud.");
+        return buildResponse(HttpStatus.NOT_FOUND, "Resource not found.");
     }
 
     @ExceptionHandler(IllegalArgumentException.class)

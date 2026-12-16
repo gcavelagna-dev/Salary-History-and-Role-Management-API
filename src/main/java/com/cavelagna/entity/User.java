@@ -114,7 +114,16 @@ public class User {
         BigDecimal newWage = currentWage.multiply(multiplier).setScale(2, RoundingMode.HALF_UP);
 
         setWage(newWage);
+    }
 
+    public void changeJobRole(JobRole newJobRole) {
+        if (newJobRole == null){
+            throw new InvalidArgumentException("Error: Job role cannot be null.");
+        }
+        if (newJobRole == this.jobRole){
+            throw new InvalidArgumentException("Error: New job role must be different from the current job role.");
+        }
+        this.jobRole = newJobRole;
     }
 
 }

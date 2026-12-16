@@ -1,5 +1,6 @@
 package com.cavelagna.controller;
 
+import com.cavelagna.dto.request.JobRoleChangeRequest;
 import com.cavelagna.dto.request.UserRequest;
 import com.cavelagna.dto.request.WageHistoryRequest;
 import com.cavelagna.dto.response.UserResponse;
@@ -22,7 +23,6 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
-import java.math.BigDecimal;
 import java.net.URI;
 
 @Tag(name = "Users", description = "Endpoints for user management, search, pagination, and wage raises.")
@@ -111,6 +111,19 @@ public class UserController {
     public ResponseEntity<WageHistoryResponse> applyWageRaise(@PathVariable @Positive Long id, @Valid @RequestBody WageHistoryRequest request){
         WageHistory history = userService.applyWageRaise(id, request);
         return ResponseEntity.ok(WageHistoryResponse.from(history));
+    }
+
+    @Operation(
+            summary = "Change user job role",
+            description = "Updates the user's job role to a different role without modifying the current wage."
+    )
+    @ApiResponse(responseCode = "200", description = "Job role updated successfully.")
+    @ApiResponse(responseCode = "400", description = "Invalid input, ID, or same job role.")
+    @ApiResponse(responseCode = "404", description = "User not found.")
+    @PatchMapping("/{id}/job-role")
+    public ResponseEntity<UserResponse> changeJobRole(@PathVariable @Positive Long id, @Valid @RequestBody JobRoleChangeRequest request){
+        User updated = userService.changeJobRole(id, request.newJobRole());
+        return ResponseEntity.ok(UserResponse.from(updated));
     }
 
     private User toEntity(UserRequest userRequest) {

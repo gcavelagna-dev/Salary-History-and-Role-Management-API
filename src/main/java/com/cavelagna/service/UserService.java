@@ -1,6 +1,7 @@
 package com.cavelagna.service;
 
 import com.cavelagna.dto.request.WageHistoryRequest;
+import com.cavelagna.entity.JobRole;
 import com.cavelagna.entity.WageHistory;
 import com.cavelagna.exception.DuplicateResourceException;
 import com.cavelagna.exception.InvalidArgumentException;
@@ -113,6 +114,17 @@ public class UserService {
     public Page<WageHistory> findWageHistoryByUserId(Long userId, Pageable pageable){
         findUserById(userId);
         return wageHistoryRepository.findUserByIdOrderByAppliedAtDesc(userId, pageable);
+    }
+
+    @Transactional
+    public User changeJobRole(Long id, JobRole newJobRole){
+        if(newJobRole == null){
+            throw new InvalidArgumentException("Error: New job role is required.");
+        }
+        User user = findUserById(id);
+        user.changeJobRole(newJobRole);
+
+        return userRepository.save(user);
     }
 
     @Transactional
