@@ -11,10 +11,10 @@
         <relativePath/>
     </parent>
 
-    <groupId>com.cavelaga</groupId>
-    <artifactId>exercise-spring-hashs</artifactId>
+    <groupId>com.cavelagna</groupId>
+    <artifactId>Salary-History-and-Role-Management-API</artifactId>
     <version>0.0.1-SNAPSHOT</version>
-    <name>Exercise-Spring-Hashs</name>
+    <name>Salary-History-and-Role-Management-API</name>
 
     <properties>
         <java.version>17</java.version>
