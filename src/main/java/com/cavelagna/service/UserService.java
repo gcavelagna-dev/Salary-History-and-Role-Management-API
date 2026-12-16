@@ -1,6 +1,7 @@
 package com.cavelagna.service;
 
 import com.cavelagna.dto.request.WageHistoryRequest;
+import com.cavelagna.dto.response.UserResponse;
 import com.cavelagna.entity.JobRole;
 import com.cavelagna.entity.WageHistory;
 import com.cavelagna.exception.DuplicateResourceException;
@@ -16,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.util.*;
 
 @Service
 public class UserService {
@@ -92,7 +94,7 @@ public class UserService {
 
     @Transactional
     public WageHistory applyWageRaise(Long id, WageHistoryRequest request) {
-        if (request == null){
+        if (request == null) {
             throw new InvalidArgumentException("Error: Wage raise request cannot be null.");
         }
         User user = findUserById(id);
@@ -111,20 +113,49 @@ public class UserService {
     }
 
     @Transactional(readOnly = true)
-    public Page<WageHistory> findWageHistoryByUserId(Long userId, Pageable pageable){
+    public Page<WageHistory> findWageHistoryByUserId(Long userId, Pageable pageable) {
         findUserById(userId);
         return wageHistoryRepository.findUserByIdOrderByAppliedAtDesc(userId, pageable);
     }
 
     @Transactional
-    public User changeJobRole(Long id, JobRole newJobRole){
-        if(newJobRole == null){
+    public User changeJobRole(Long id, JobRole newJobRole) {
+        if (newJobRole == null) {
             throw new InvalidArgumentException("Error: New job role is required.");
         }
         User user = findUserById(id);
         user.changeJobRole(newJobRole);
 
         return userRepository.save(user);
+    }
+
+
+    /**
+     * Temporary in-memory storage used to keep this small project lightweight.
+     * <p>
+     * Note: For real-world enterprise applications, relying on in-memory collections
+     * is not suitable due to memory overhead, lack of persistence, and potential
+     * performance bottlenecks.
+     */
+
+    @Transactional(readOnly = true)
+    public Map<JobRole, List<UserResponse>> groupUsersByRole() {
+        List<User> users = userRepository.findAll();
+
+        Map<JobRole, List<UserResponse>> grouped = new EnumMap<>(JobRole.class);
+        for (User user : users){
+            grouped.computeIfAbsent(user.getJobRole(), role -> new ArrayList<>()).add(UserResponse.from(user));
+        }
+        return grouped;
+    }
+
+    @Transactional(readOnly = true)
+    public Set<JobRole> findActiveRoles() {
+        Set<JobRole> activeRoles = EnumSet.noneOf(JobRole.class);
+        for (User user: userRepository.findAll()){
+            activeRoles.add(user.getJobRole());
+        }
+        return activeRoles;
     }
 
     @Transactional

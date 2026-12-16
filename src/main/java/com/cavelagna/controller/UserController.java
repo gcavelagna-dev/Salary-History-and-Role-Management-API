@@ -1,5 +1,8 @@
 package com.cavelagna.controller;
 
+import com.cavelagna.entity.JobRole;
+import java.util.List;
+import java.util.Map;
 import com.cavelagna.dto.request.JobRoleChangeRequest;
 import com.cavelagna.dto.request.UserRequest;
 import com.cavelagna.dto.request.WageHistoryRequest;
@@ -73,6 +76,14 @@ public class UserController {
     @GetMapping("/{id}")
     public ResponseEntity<UserResponse> getUserById(@PathVariable @Positive Long id) {
         return ResponseEntity.ok(UserResponse.from(userService.findUserById(id)));
+    }
+
+    @Operation(summary = "Group users by job role", description =
+            "Returns users grouped by their current job role.")
+    @GetMapping("/grouped-by-role")
+    public ResponseEntity<Map<JobRole, List<UserResponse>>> groupUsersByRole() {
+        Map<JobRole, List<UserResponse>> groupedUsers = userService.groupUsersByRole();
+        return ResponseEntity.ok(groupedUsers);
     }
 
 
