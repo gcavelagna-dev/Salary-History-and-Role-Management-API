@@ -15,7 +15,13 @@ GET http://localhost:8080/api/users?page=0&size=10&search=Cavelagna
 ### 3. Get user by ID
 GET http://localhost:8080/api/users/1
 
-### 4. Update user
+### 4. Group users by job role
+GET http://localhost:8080/api/users/grouped-by-role
+
+### 5. Get wage history by user ID
+GET http://localhost:8080/api/users/1/wage-history?page=0&size=10
+
+### 6. Update user
 PUT http://localhost:8080/api/users/1
 Content-Type: application/json
 
@@ -26,8 +32,8 @@ Content-Type: application/json
   "jobRole": "MID_BACKEND_DEVELOPER"
 }
 
-### 5. Apply wage raise (records WageHistory)
-PATCH http://localhost:8080/api/users/1/wage-raise
+### 7. Apply wage raise (records WageHistory)
+PUT http://localhost:8080/api/users/1/wage-raise
 Content-Type: application/json
 
 {
@@ -36,10 +42,7 @@ Content-Type: application/json
   "appliedBy": "Tech Lead"
 }
 
-### 6. Delete user
-DELETE http://localhost:8080/api/users/1
-
-### 7. Change user job role (without changing wage)
+### 8. Change user job role (without changing wage)
 PATCH http://localhost:8080/api/users/1/job-role
 Content-Type: application/json
 
@@ -47,3 +50,5 @@ Content-Type: application/json
   "newJobRole": "DEVOPS_ENGINEER"
 }
 
+### 9. Delete user
+DELETE http://localhost:8080/api/users/1

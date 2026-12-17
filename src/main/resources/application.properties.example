@@ -1,7 +1,7 @@
 spring.application.name=Salary-History-and-Role-Management-API
 server.port=8080
 
-# Data Base
+# Database
 spring.datasource.url=${DB_URL:jdbc:postgresql://localhost:5432/your-db}
 spring.datasource.username=${DB_USERNAME:changeme}
 spring.datasource.password=${DB_PASSWORD:changeme}
@@ -11,7 +11,7 @@ spring.jpa.hibernate.ddl-auto=update
 spring.jpa.open-in-view=false
 spring.jpa.show-sql=true
 
-# Server E-mail (Configured to Mailpit local)
+# Email Server (Configured for local Mailpit)
 spring.mail.host=${MAIL_HOST:localhost}
 spring.mail.port=${MAIL_PORT:1025}
 

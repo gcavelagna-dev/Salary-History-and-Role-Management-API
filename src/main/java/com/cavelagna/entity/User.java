@@ -6,8 +6,12 @@ import jakarta.persistence.*;
 import lombok.Getter;
 
 import java.math.BigDecimal;
+import java.math.MathContext;
 import java.math.RoundingMode;
 import java.util.Objects;
+import java.util.UUID;
+
+import static java.math.MathContext.*;
 
 @Entity
 @Table(name = "users",
@@ -18,7 +22,10 @@ public class User {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-    
+
+    @Transient
+    private final UUID entityKey = UUID.randomUUID();
+
     @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal wage;
 
@@ -56,74 +63,84 @@ public class User {
         return this.wage.compareTo(other.wage);
     }
 
-    @Override
-    public boolean equals(Object object) {
-        if (object == null || getClass() != object.getClass()) return false;
-        User user = (User) object;
-        return Objects.equals(id, user.id);
-    }
-
-    @Override
-    public int hashCode() {
-        return getClass().hashCode();
-    }
-
-    public void setJobRole(JobRole jobRole){
-        if (jobRole == null){
-            throw new IllegalArgumentException("Error:Job Role cannot be empty");
+    public void setJobRole(JobRole jobRole) {
+        if (jobRole == null) {
+            throw new InvalidArgumentException("Error: Job Role cannot be empty.");
         }
         this.jobRole = jobRole;
     }
 
     public void setName(String name) {
         if (name == null || name.isBlank()) {
-            throw new IllegalArgumentException("Error: The name cannot be empty.");
+            throw new InvalidArgumentException("Error: The name cannot be empty.");
         }
         if (TextUtil.hasOutSpaces(name)) {
-            throw new IllegalArgumentException("Error: The name cannot have spaces at the beginning or at the end.");
+            throw new InvalidArgumentException("Error: The name cannot have spaces at the beginning or at the end.");
         }
         this.name = name;
     }
 
     public void setEmail(String email) {
         if (email == null || email.isBlank()) {
-            throw new IllegalArgumentException("Error: The email cannot be empty.");
+            throw new InvalidArgumentException("Error: The email cannot be empty.");
         }
         if (TextUtil.hasOutSpaces(email)) {
-            throw new IllegalArgumentException("Error: The email cannot have spaces at the beginning or at the end.");
+            throw new InvalidArgumentException("Error: The email cannot have spaces at the beginning or at the end.");
         }
-        if (!email.matches("(?i)^[a-z0-9._%+-]+@[a-z0-9.-]+\\.[a-z]{2,}$")){
-            throw new IllegalArgumentException("Error: Invalid email format.");
+        if (!email.matches("(?i)^[a-z0-9._%+-]+@[a-z0-9.-]+\\.[a-z]{2,}$")) {
+            throw new InvalidArgumentException("Error: Invalid email format.");
         }
         this.email = TextUtil.normalizeEmail(email);
     }
 
     public void setWage(BigDecimal wage) {
         if (wage == null || wage.compareTo(BigDecimal.ZERO) < 0) {
-            throw new IllegalArgumentException("Error: The salary cannot be negative.");
+            throw new InvalidArgumentException("Error: The salary cannot be negative.");
         }
         this.wage = wage.setScale(2, RoundingMode.HALF_EVEN);
     }
 
-    public void increaseWage(BigDecimal percentage){
-        if (percentage == null || percentage.compareTo(BigDecimal.ZERO) <= 0){
+    public void increaseWage(BigDecimal percentage) {
+        if (percentage == null || percentage.compareTo(BigDecimal.ZERO) <= 0) {
             throw new InvalidArgumentException("Error: Raise percentage must be greater than zero.");
         }
+
         BigDecimal currentWage = this.wage != null ? this.wage : BigDecimal.ZERO;
-        BigDecimal multiplier = BigDecimal.ONE.add(percentage.divide(BigDecimal.valueOf(100), 4, RoundingMode.HALF_UP));
+        BigDecimal rate = percentage.divide(BigDecimal.valueOf(100), DECIMAL128);
+        BigDecimal multiplier = BigDecimal.ONE.add(rate);
         BigDecimal newWage = currentWage.multiply(multiplier).setScale(2, RoundingMode.HALF_UP);
 
-        setWage(newWage);
+        if (newWage.compareTo(currentWage) <= 0) {
+            throw new InvalidArgumentException("Error: Wage increase percentage is too small to change the salary.");
+        }
+
+        this.wage = newWage;
     }
 
     public void changeJobRole(JobRole newJobRole) {
-        if (newJobRole == null){
+        if (newJobRole == null) {
             throw new InvalidArgumentException("Error: Job role cannot be null.");
         }
-        if (newJobRole == this.jobRole){
+        if (newJobRole == this.jobRole) {
             throw new InvalidArgumentException("Error: New job role must be different from the current job role.");
         }
         this.jobRole = newJobRole;
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (o == null || getClass() != o.getClass()) return false;
+        User user = (User) o;
+        if (this.id != null && user.id != null) {
+            return Objects.equals(this.id, user.id);
+        }
+        return Objects.equals(this.entityKey, user.entityKey);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hashCode(entityKey);
     }
 
 }

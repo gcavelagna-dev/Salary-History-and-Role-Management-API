@@ -9,8 +9,10 @@ import org.springframework.context.annotation.Configuration;
 public class OpenApiConfig {
 
     @Bean
-    public OpenAPI customOpenApi(){
-        return new OpenAPI().info(new Info().title("Users Management REST API").version("1.0.0")
-                .description("REST APIF for managing users, pagination, search and wage raises"));
+    public OpenAPI customOpenApi() {
+        return new OpenAPI().info(new Info()
+                .title("Users Management REST API")
+                .version("1.0.0")
+                .description("REST API for managing users, job roles, pagination, search, wage raises, and wage history"));
     }
 }

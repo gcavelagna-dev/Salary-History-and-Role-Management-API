@@ -11,20 +11,14 @@ REST API built with Java and Spring Boot to manage users, job roles, salary rais
 
 ## Configuration
 Copy `src/main/resources/application.properties.example` to `src/main/resources/application.properties` (or configure environment variables) before running the application:
-- Database connection URL, username, and password
-- Mail / SMTP settings (`spring.mail.host`, `spring.mail.port`, etc.)
+- Database connection URL, username, and password (`DB_URL`, `DB_USERNAME`, `DB_PASSWORD`)
+- Mail / SMTP settings (`MAIL_HOST`, `MAIL_PORT` — defaults to local Mailpit at `localhost:1025`)
 
 ## Running the Application
 1. Ensure PostgreSQL is reachable and environment properties are configured.
-2. Start the Spring Boot application (`./mvnw spring-boot:run` or via your IDE).
+2. Start the Spring Boot application with `mvn spring-boot:run` (requires Maven installed) or directly from your IDE.
 3. Access Swagger UI at `http://localhost:8080/swagger-ui/index.html#/` (when running on port `8080`).
 
-## Main Endpoints
-- `GET /api/users` — Paginated list with optional search
-- `GET /api/users/{id}` — Get user by ID
-- `GET /api/users/grouped-by-role` — Users grouped by `JobRole`
-- `POST /api/users` — Create user
-- `PUT /api/users/{id}` — Update user
-- `DELETE /api/users/{id}` — Delete user
-- `PUT /api/users/{id}/wage-raise` — Apply percentage raise and record `WageHistory`
-- `PATCH /api/users/{id}/job-role` — Update user's job role
+## Running Tests
+```bash
+mvn test

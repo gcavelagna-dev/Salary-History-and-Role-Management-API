@@ -7,5 +7,5 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface WageHistoryRepository extends JpaRepository<WageHistory, Long> {
 
-    Page<WageHistory> findUserByIdOrderByAppliedAtDesc(Long userId, Pageable pageable);
+    Page<WageHistory> findByUser_IdOrderByAppliedAtDesc(Long userId, Pageable pageable);
 }

@@ -16,14 +16,15 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.math.BigDecimal;
 
 import static com.cavelagna.entity.JobRole.DEVOPS_ENGINEER;
-import static com.cavelagna.entity.JobRole.INTERN_BACKEND_DEVELOPER;
+import static com.cavelagna.entity.JobRole.JUNIOR_BACKEND_DEVELOPER;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(UserController.class)
-public class UserControllerTest {
+class UserControllerTest {
 
     @Autowired
     private MockMvc mockMvc;
@@ -35,20 +36,30 @@ public class UserControllerTest {
     private UserService userService;
 
     @Test
-    void shouldReturn200WhenChangingJobRole() throws Exception{
-        User updatedUser = new User(new BigDecimal("2000.00"), "Giovanni", "giovanni@email.com", INTERN_BACKEND_DEVELOPER);
+    void shouldReturn200WhenChangingJobRole() throws Exception {
+        User updatedUser = new User(
+                new BigDecimal("2000.00"),
+                "Giovanni",
+                "giovanni@email.com",
+                DEVOPS_ENGINEER
+        );
         when(userService.changeJobRole(1L, DEVOPS_ENGINEER)).thenReturn(updatedUser);
+
         String body = """
                 {
                     "newJobRole": "DEVOPS_ENGINEER"
                 }
                 """;
-        mockMvc.perform(patch("/api/users/1/job-role").contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isOk()).andExpect(jsonPath("$.jobRole").value("INTERN_BACKEND_DEVELOPER"));
+
+        mockMvc.perform(patch("/api/users/1/job-role").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.jobRole").value("DEVOPS_ENGINEER"));
     }
 
     @Test
     void shouldReturn404WhenUserDoesNotExist() throws Exception {
-        when(userService.changeJobRole(99L, JobRole.DEVOPS_ENGINEER)).thenThrow(new ResourceNotFoundException("User not found."));
+        when(userService.changeJobRole(99L, JobRole.DEVOPS_ENGINEER))
+                .thenThrow(new ResourceNotFoundException("User not found."));
 
         String body = """
                 {
@@ -56,12 +67,14 @@ public class UserControllerTest {
                 }
                 """;
 
-        mockMvc.perform(patch("/api/users/99/job-role").contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isNotFound());
+        mockMvc.perform(patch("/api/users/99/job-role")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body)).andExpect(status().isNotFound());
     }
 
     @Test
     void shouldReturn400WhenJobRoleIsSameAsCurrent() throws Exception {
-        when(userService.changeJobRole(1L, JobRole.JUNIOR_BACKEND_DEVELOPER))
+        when(userService.changeJobRole(1L, JUNIOR_BACKEND_DEVELOPER))
                 .thenThrow(new InvalidArgumentException("New job role must be different from the current job role."));
 
         String body = """
@@ -70,6 +83,13 @@ public class UserControllerTest {
                 }
                 """;
 
-        mockMvc.perform(patch("/api/users/1/job-role").contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isBadRequest());
+        mockMvc.perform(patch("/api/users/1/job-role")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body)).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void shouldReturn400WhenPathIdIsNotPositive() throws Exception {
+        mockMvc.perform(get("/api/users/0")).andExpect(status().isBadRequest());
     }
 }

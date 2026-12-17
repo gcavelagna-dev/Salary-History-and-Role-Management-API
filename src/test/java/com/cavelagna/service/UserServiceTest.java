@@ -6,6 +6,7 @@ import com.cavelagna.entity.WageHistory;
 import com.cavelagna.exception.DuplicateResourceException;
 import com.cavelagna.exception.InvalidArgumentException;
 import com.cavelagna.exception.ResourceNotFoundException;
+import com.cavelagna.notification.WageNotificationSender;
 import com.cavelagna.repository.UserRepository;
 import com.cavelagna.repository.WageHistoryRepository;
 import org.junit.jupiter.api.Test;
@@ -22,20 +23,31 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 
-import static com.cavelagna.entity.JobRole.*;
+import static com.cavelagna.entity.JobRole.DEVOPS_ENGINEER;
+import static com.cavelagna.entity.JobRole.INTERN_BACKEND_DEVELOPER;
+import static com.cavelagna.entity.JobRole.JUNIOR_FULLSTACK_DEVELOPER;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.Mockito.*;
-
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
-public class UserServiceTest {
+class UserServiceTest {
 
     @Mock
     private UserRepository userRepository;
 
     @Mock
     private WageHistoryRepository wageHistoryRepository;
+
+    @Mock
+    private WageNotificationSender wageNotificationSender;
 
     @InjectMocks
     private UserService userService;
@@ -49,7 +61,7 @@ public class UserServiceTest {
 
         verify(userRepository).findById(1L);
         verify(userRepository).delete(user);
-        verifyNoMoreInteractions(userRepository, wageHistoryRepository);
+        verifyNoMoreInteractions(userRepository, wageHistoryRepository, wageNotificationSender);
     }
 
     @Test
@@ -57,12 +69,13 @@ public class UserServiceTest {
         when(userRepository.findById(99L)).thenReturn(Optional.empty());
 
         assertThrows(ResourceNotFoundException.class, () -> userService.deleteUser(99L));
+        verify(userRepository).findById(99L);
         verify(userRepository, never()).delete(any());
-        verifyNoMoreInteractions(userRepository, wageHistoryRepository);
+        verifyNoMoreInteractions(userRepository, wageHistoryRepository, wageNotificationSender);
     }
 
     @Test
-    void shouldCreatedUserWhenDataIsValidAndEmailIsUnique() {
+    void shouldCreateUserWhenDataIsValidAndEmailIsUnique() {
         User user = new User(new BigDecimal("2400.00"), "Cavelagna", "CAVELAGNA@gmail.com", INTERN_BACKEND_DEVELOPER);
         when(userRepository.existsByEmail("cavelagna@gmail.com")).thenReturn(false);
         when(userRepository.save(user)).thenReturn(user);
@@ -72,13 +85,13 @@ public class UserServiceTest {
         assertEquals("cavelagna@gmail.com", created.getEmail());
         verify(userRepository).existsByEmail("cavelagna@gmail.com");
         verify(userRepository).save(user);
-        verifyNoMoreInteractions(userRepository, wageHistoryRepository);
+        verifyNoMoreInteractions(userRepository, wageHistoryRepository, wageNotificationSender);
     }
 
     @Test
     void shouldThrowInvalidArgumentExceptionWhenCreatingNullUser() {
         assertThrows(InvalidArgumentException.class, () -> userService.createUser(null));
-        verifyNoInteractions(userRepository, wageHistoryRepository);
+        verifyNoInteractions(userRepository, wageHistoryRepository, wageNotificationSender);
     }
 
     @Test
@@ -89,13 +102,13 @@ public class UserServiceTest {
         assertThrows(DuplicateResourceException.class, () -> userService.createUser(user));
         verify(userRepository).existsByEmail("cavelagna@gmail.com");
         verify(userRepository, never()).save(any());
-        verifyNoMoreInteractions(userRepository, wageHistoryRepository);
+        verifyNoMoreInteractions(userRepository, wageHistoryRepository, wageNotificationSender);
     }
 
     @Test
     void shouldThrowInvalidArgumentExceptionWhenFindingUserWithInvalidId() {
         assertThrows(InvalidArgumentException.class, () -> userService.findUserById(0L));
-        verifyNoInteractions(userRepository, wageHistoryRepository);
+        verifyNoInteractions(userRepository, wageHistoryRepository, wageNotificationSender);
     }
 
     @Test
@@ -111,8 +124,7 @@ public class UserServiceTest {
         assertEquals(1, result.getTotalElements());
         assertEquals("cavelagna@gmail.com", result.getContent().get(0).getEmail());
         verify(userRepository).findAll(pageable);
-        verifyNoMoreInteractions(userRepository, wageHistoryRepository);
-
+        verifyNoMoreInteractions(userRepository, wageHistoryRepository, wageNotificationSender);
     }
 
     @Test
@@ -121,14 +133,14 @@ public class UserServiceTest {
         User user = new User(new BigDecimal("2500.00"), "Giovanni", "cavelagna@gmail.com", INTERN_BACKEND_DEVELOPER);
         Page<User> expectedPage = new PageImpl<>(List.of(user), pageable, 1);
 
-        when(userRepository.findByNameContainingIgnoreCaseOrEmailContainingIgnoreCase("Giovanni", "Giovanni", pageable)).thenReturn(expectedPage);
+        when(userRepository.findByNameContainingIgnoreCaseOrEmailContainingIgnoreCase("Giovanni", "Giovanni", pageable))
+                .thenReturn(expectedPage);
 
         Page<User> result = userService.findUsers("  Giovanni  ", pageable);
 
         assertEquals(1, result.getTotalElements());
         verify(userRepository).findByNameContainingIgnoreCaseOrEmailContainingIgnoreCase("Giovanni", "Giovanni", pageable);
-        verifyNoMoreInteractions(userRepository, wageHistoryRepository);
-
+        verifyNoMoreInteractions(userRepository, wageHistoryRepository, wageNotificationSender);
     }
 
     @Test
@@ -148,7 +160,7 @@ public class UserServiceTest {
         verify(userRepository).findById(1L);
         verify(userRepository).existsByEmail("new@email.com");
         verify(userRepository).save(existingUser);
-        verifyNoMoreInteractions(userRepository, wageHistoryRepository);
+        verifyNoMoreInteractions(userRepository, wageHistoryRepository, wageNotificationSender);
     }
 
     @Test
@@ -163,16 +175,17 @@ public class UserServiceTest {
         verify(userRepository).findById(1L);
         verify(userRepository).existsByEmail("taken@email.com");
         verify(userRepository, never()).save(any());
-        verifyNoMoreInteractions(userRepository, wageHistoryRepository);
-
+        verifyNoMoreInteractions(userRepository, wageHistoryRepository, wageNotificationSender);
     }
 
     @Test
     void shouldApplyWageRaiseWhenUserExistsAndPercentageIsValid() {
         User user = new User(new BigDecimal("2000.00"), "Giovanni", "giovanni@email.com", INTERN_BACKEND_DEVELOPER);
-        WageHistoryRequest request =
-                new WageHistoryRequest(new BigDecimal("10"), "Promotion to Mid-Level Back-End Developer",
-                "Tech Lead");
+        WageHistoryRequest request = new WageHistoryRequest(
+                new BigDecimal("10"),
+                "Promotion to Mid-Level Back-End Developer",
+                "Tech Lead"
+        );
 
         when(userRepository.findById(1L)).thenReturn(Optional.of(user));
         when(userRepository.save(user)).thenReturn(user);
@@ -191,7 +204,35 @@ public class UserServiceTest {
         verify(userRepository).findById(1L);
         verify(userRepository).save(user);
         verify(wageHistoryRepository).save(any(WageHistory.class));
-        verifyNoMoreInteractions(userRepository, wageHistoryRepository);
+        verify(wageNotificationSender).notifyWageRaise(eq(user), any(WageHistory.class));
+        verifyNoMoreInteractions(userRepository, wageHistoryRepository, wageNotificationSender);
+    }
+
+    @Test
+    void shouldKeepWageRaiseWhenNotificationFails() {
+        User user = new User(new BigDecimal("2000.00"), "Giovanni", "giovanni@email.com", INTERN_BACKEND_DEVELOPER);
+        WageHistoryRequest request = new WageHistoryRequest(
+                new BigDecimal("10"),
+                "Annual merit increase",
+                "Tech Lead"
+        );
+
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(userRepository.save(user)).thenReturn(user);
+        when(wageHistoryRepository.save(any(WageHistory.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        doThrow(new RuntimeException("SMTP offline"))
+                .when(wageNotificationSender).notifyWageRaise(eq(user), any(WageHistory.class));
+
+        WageHistory savedHistory = userService.applyWageRaise(1L, request);
+
+        assertEquals(new BigDecimal("2200.00"), user.getWage());
+        assertEquals(new BigDecimal("2200.00"), savedHistory.getNewWage());
+        verify(userRepository).findById(1L);
+        verify(userRepository).save(user);
+        verify(wageHistoryRepository).save(any(WageHistory.class));
+        verify(wageNotificationSender).notifyWageRaise(eq(user), any(WageHistory.class));
+        verifyNoMoreInteractions(userRepository, wageHistoryRepository, wageNotificationSender);
     }
 
     @Test
@@ -205,12 +246,12 @@ public class UserServiceTest {
 
         verify(userRepository).findById(1L);
         verify(userRepository, never()).save(any());
-        verifyNoInteractions(wageHistoryRepository);
+        verifyNoInteractions(wageHistoryRepository, wageNotificationSender);
     }
 
     @Test
-    void shouldChangeJobRoleWhenUserExistsAndRoleIsValid(){
-        User user = new User(new BigDecimal("2500.00"), "Giovanni", "giovanni@email.com", JUNIOR_BACKEND_DEVELOPER);
+    void shouldChangeJobRoleWhenUserExistsAndRoleIsValid() {
+        User user = new User(new BigDecimal("2500.00"), "Giovanni", "giovanni@email.com", JUNIOR_FULLSTACK_DEVELOPER);
         when(userRepository.findById(1L)).thenReturn(Optional.of(user));
         when(userRepository.save(user)).thenReturn(user);
 
@@ -219,27 +260,25 @@ public class UserServiceTest {
         assertEquals(DEVOPS_ENGINEER, updated.getJobRole());
         verify(userRepository).findById(1L);
         verify(userRepository).save(user);
-        verifyNoMoreInteractions(userRepository, wageHistoryRepository);
+        verifyNoMoreInteractions(userRepository, wageHistoryRepository, wageNotificationSender);
     }
 
     @Test
     void shouldThrowInvalidArgumentExceptionWhenChangingJobRoleToSameRoleInService() {
-        User user = new User(new BigDecimal("2500.00"), "Giovanni", "giovanni@email.com", JUNIOR_BACKEND_DEVELOPER);
-
+        User user = new User(new BigDecimal("2500.00"), "Giovanni", "giovanni@email.com", JUNIOR_FULLSTACK_DEVELOPER);
         when(userRepository.findById(1L)).thenReturn(Optional.of(user));
 
-        assertThrows(InvalidArgumentException.class, () -> userService.changeJobRole(1L, JUNIOR_BACKEND_DEVELOPER));
+        assertThrows(InvalidArgumentException.class, () -> userService.changeJobRole(1L, JUNIOR_FULLSTACK_DEVELOPER));
 
         verify(userRepository).findById(1L);
         verify(userRepository, never()).save(any());
-        verifyNoInteractions(wageHistoryRepository);
+        verifyNoInteractions(wageHistoryRepository, wageNotificationSender);
     }
 
     @Test
     void shouldThrowInvalidArgumentExceptionWhenChangingJobRoleWithNull() {
         assertThrows(InvalidArgumentException.class, () -> userService.changeJobRole(1L, null));
 
-        verifyNoInteractions(userRepository, wageHistoryRepository);
+        verifyNoInteractions(userRepository, wageHistoryRepository, wageNotificationSender);
     }
-
 }

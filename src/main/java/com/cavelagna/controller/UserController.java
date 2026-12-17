@@ -1,8 +1,10 @@
 package com.cavelagna.controller;
 
 import com.cavelagna.entity.JobRole;
+
 import java.util.List;
 import java.util.Map;
+
 import com.cavelagna.dto.request.JobRoleChangeRequest;
 import com.cavelagna.dto.request.UserRequest;
 import com.cavelagna.dto.request.WageHistoryRequest;
@@ -20,6 +22,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
@@ -54,7 +57,6 @@ public class UserController {
         return ResponseEntity.created(location).body(UserResponse.from(created));
     }
 
-
     @Operation(summary = "List users with pagination and optional search", description = "Returns a paginated list of users, optionally filtered by search term.")
     @ApiResponse(responseCode = "200", description = "Users page retrieved successfully.")
     @GetMapping
@@ -66,7 +68,6 @@ public class UserController {
         return ResponseEntity.ok(page);
 
     }
-
 
     @Operation(summary = "Get user by ID", description =
             "Returns a single user by its ID or HTTP 404 if not found.")
@@ -86,6 +87,21 @@ public class UserController {
         return ResponseEntity.ok(groupedUsers);
     }
 
+    @Operation(summary = "Get wage history by user ID", description =
+            "Returns a paginated wage adjustment history for a given user ordered by most recent.")
+    @ApiResponse(responseCode = "200", description = "Wage history retrieved successfully.")
+    @ApiResponse(responseCode = "400", description = "Invalid user ID.")
+    @ApiResponse(responseCode = "404", description = "User not found.")
+    @GetMapping("/{id}/wage-history")
+    public ResponseEntity<Page<WageHistoryResponse>> getWageHistoryByUserId(
+            @PathVariable @Positive Long id,
+            @PageableDefault(size = 10, sort = "appliedAt", direction = Sort.Direction.DESC) Pageable pageable
+    ) {
+        Page<WageHistoryResponse> page = userService.findWageHistoryByUserId(id, pageable)
+                .map(WageHistoryResponse::from);
+        return ResponseEntity.ok(page);
+    }
+
 
     @Operation(summary = "Update user by ID", description =
             "Updates name, email, and wage of an existing user.")
@@ -99,19 +115,6 @@ public class UserController {
         return ResponseEntity.ok(UserResponse.from(updated));
     }
 
-
-    @Operation(
-            summary = "Delete user by ID", description =
-            "Deletes a user by ID and returns HTTP 204 No Content.")
-    @ApiResponse(responseCode = "204", description = "User deleted successfully.")
-    @ApiResponse(responseCode = "404", description = "User not found.")
-    @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteUser(@PathVariable @Positive Long id) {
-        userService.deleteUser(id);
-        return ResponseEntity.noContent().build();
-    }
-
-
     @Operation(
             summary = "Apply percentage wage raise and record history", description =
             "Increases the user's wage by a positive percentage and persists a WageHistory entry.")
@@ -119,7 +122,7 @@ public class UserController {
     @ApiResponse(responseCode = "400", description = "Invalid input, percentage, or ID.")
     @ApiResponse(responseCode = "404", description = "User not found.")
     @PutMapping("/{id}/wage-raise")
-    public ResponseEntity<WageHistoryResponse> applyWageRaise(@PathVariable @Positive Long id, @Valid @RequestBody WageHistoryRequest request){
+    public ResponseEntity<WageHistoryResponse> applyWageRaise(@PathVariable @Positive Long id, @Valid @RequestBody WageHistoryRequest request) {
         WageHistory history = userService.applyWageRaise(id, request);
         return ResponseEntity.ok(WageHistoryResponse.from(history));
     }
@@ -132,9 +135,20 @@ public class UserController {
     @ApiResponse(responseCode = "400", description = "Invalid input, ID, or same job role.")
     @ApiResponse(responseCode = "404", description = "User not found.")
     @PatchMapping("/{id}/job-role")
-    public ResponseEntity<UserResponse> changeJobRole(@PathVariable @Positive Long id, @Valid @RequestBody JobRoleChangeRequest request){
+    public ResponseEntity<UserResponse> changeJobRole(@PathVariable @Positive Long id, @Valid @RequestBody JobRoleChangeRequest request) {
         User updated = userService.changeJobRole(id, request.newJobRole());
         return ResponseEntity.ok(UserResponse.from(updated));
+    }
+
+    @Operation(
+            summary = "Delete user by ID", description =
+            "Deletes a user by ID and returns HTTP 204 No Content.")
+    @ApiResponse(responseCode = "204", description = "User deleted successfully.")
+    @ApiResponse(responseCode = "404", description = "User not found.")
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deleteUser(@PathVariable @Positive Long id) {
+        userService.deleteUser(id);
+        return ResponseEntity.noContent().build();
     }
 
     private User toEntity(UserRequest userRequest) {

@@ -8,9 +8,11 @@ import com.cavelagna.exception.DuplicateResourceException;
 import com.cavelagna.exception.InvalidArgumentException;
 import com.cavelagna.exception.ResourceNotFoundException;
 import com.cavelagna.entity.User;
+import com.cavelagna.notification.WageNotificationSender;
 import com.cavelagna.repository.UserRepository;
 import com.cavelagna.repository.WageHistoryRepository;
 import com.cavelagna.util.TextUtil;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -19,15 +21,18 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.util.*;
 
+@Slf4j
 @Service
 public class UserService {
 
     private final UserRepository userRepository;
     private final WageHistoryRepository wageHistoryRepository;
+    private final WageNotificationSender wageNotificationSender;
 
-    public UserService(UserRepository userRepository, WageHistoryRepository wageHistoryRepository) {
+    public UserService(UserRepository userRepository, WageHistoryRepository wageHistoryRepository, WageNotificationSender wageNotificationSender) {
         this.userRepository = userRepository;
         this.wageHistoryRepository = wageHistoryRepository;
+        this.wageNotificationSender = wageNotificationSender;
     }
 
     @Transactional
@@ -97,6 +102,7 @@ public class UserService {
         if (request == null) {
             throw new InvalidArgumentException("Error: Wage raise request cannot be null.");
         }
+
         User user = findUserById(id);
         BigDecimal previousWage = user.getWage();
 
@@ -106,16 +112,29 @@ public class UserService {
         userRepository.save(user);
 
         WageHistory history = WageHistory.recordRaise(
-                user, previousWage, newWage, request.percentage(), request.reason(), request.appliedBy()
+                user,
+                previousWage,
+                newWage,
+                request.percentage(),
+                request.reason(),
+                request.appliedBy()
         );
 
-        return wageHistoryRepository.save(history);
+        WageHistory savedHistory = wageHistoryRepository.save(history);
+
+        try {
+            wageNotificationSender.notifyWageRaise(user, savedHistory);
+        } catch (Exception e) {
+            log.warn("Wage raise persisted for userId={}, but notification failed", user.getId(), e);
+        }
+
+        return savedHistory;
     }
 
     @Transactional(readOnly = true)
     public Page<WageHistory> findWageHistoryByUserId(Long userId, Pageable pageable) {
         findUserById(userId);
-        return wageHistoryRepository.findUserByIdOrderByAppliedAtDesc(userId, pageable);
+        return wageHistoryRepository.findByUser_IdOrderByAppliedAtDesc(userId, pageable);
     }
 
     @Transactional
@@ -123,19 +142,19 @@ public class UserService {
         if (newJobRole == null) {
             throw new InvalidArgumentException("Error: New job role is required.");
         }
+
         User user = findUserById(id);
         user.changeJobRole(newJobRole);
 
         return userRepository.save(user);
     }
 
-
     /**
-     * Temporary in-memory storage used to keep this small project lightweight.
-     * <p>
-     * Note: For real-world enterprise applications, relying on in-memory collections
-     * is not suitable due to memory overhead, lack of persistence, and potential
-     * performance bottlenecks.
+     * Groups all users by {@link JobRole} using an {@link EnumMap}.
+     *
+     * <p>Note: This loads all users via {@code findAll()} and aggregates them in memory,
+     * which is fine for small datasets but can cause high memory usage and latency on
+     * large databases compared to paginated queries or SQL/database-level aggregation.
      */
 
     @Transactional(readOnly = true)
@@ -143,7 +162,7 @@ public class UserService {
         List<User> users = userRepository.findAll();
 
         Map<JobRole, List<UserResponse>> grouped = new EnumMap<>(JobRole.class);
-        for (User user : users){
+        for (User user : users) {
             grouped.computeIfAbsent(user.getJobRole(), role -> new ArrayList<>()).add(UserResponse.from(user));
         }
         return grouped;
@@ -152,7 +171,7 @@ public class UserService {
     @Transactional(readOnly = true)
     public Set<JobRole> findActiveRoles() {
         Set<JobRole> activeRoles = EnumSet.noneOf(JobRole.class);
-        for (User user: userRepository.findAll()){
+        for (User user : userRepository.findAll()) {
             activeRoles.add(user.getJobRole());
         }
         return activeRoles;
