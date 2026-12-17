@@ -7,12 +7,17 @@ import com.cavelagna.exception.ResourceNotFoundException;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.mapping.PropertyReferenceException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.stream.Collectors;
@@ -92,6 +97,32 @@ public class GlobalExceptionHandler {
 
         String message = errors.isBlank() ? "Invalid request parameter." : errors;
         return buildResponse(HttpStatus.BAD_REQUEST, message);
+    }
+
+    @ExceptionHandler(PropertyReferenceException.class)
+    public ResponseEntity<GlobalErrorMessage> handlePropertyReference(PropertyReferenceException e) {
+        return buildResponse(HttpStatus.BAD_REQUEST, "Invalid sort property: " + e.getPropertyName());
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<GlobalErrorMessage> handleTypeMismatch(MethodArgumentTypeMismatchException e) {
+        String message = String.format("Invalid value '%s' for parameter '%s'.", e.getValue(), e.getName());
+        return buildResponse(HttpStatus.BAD_REQUEST, message);
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<GlobalErrorMessage> handleMethodNotSupported(HttpRequestMethodNotSupportedException e) {
+        return buildResponse(HttpStatus.METHOD_NOT_ALLOWED, "HTTP method not supported: " + e.getMethod());
+    }
+
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<GlobalErrorMessage> handleMediaTypeNotSupported(HttpMediaTypeNotSupportedException e) {
+        return buildResponse(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Unsupported media type.");
+    }
+
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    public ResponseEntity<GlobalErrorMessage> handleMissingParam(MissingServletRequestParameterException e) {
+        return buildResponse(HttpStatus.BAD_REQUEST, "Missing required parameter: " + e.getParameterName());
     }
 
     private ResponseEntity<GlobalErrorMessage> buildResponse(HttpStatus status, String message) {
